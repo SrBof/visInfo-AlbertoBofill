@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Entrega 1 - Fichajes</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+        .container {
+            width: 1110px;
+            background: #111;
+            padding: 20px;
+            margin-top: 15px;
+            border-radius: 10px;
+            border: 1px solid #222;
+        }
+        #grafico-fichajes {
+            width: 100%;
+            height: 550px;
+        }
+        h1 { font-size: 25px; text-align: center; margin: 5px 0; }
+        .sub { font-size: 21px; text-align: center; color: #888; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Inflación del Mercado de Fichajes</h1>
+        <div class="sub">Récords históricos ajustados por inflación (2026)</div>
+        <div id="grafico-fichajes"></div>
+    </div>
+
+    <script>
+        //hice todas las alturas manuals pq quedaban muy raros de otra forma
+        //las alturas manuales se editaron al final
+        const CONFIG_ALTURAS = {
+            "1956": -60,//conti
+            "1978": 45,//rossi
+            "1979": -100,//gray
+            "1981": 92,//maradona1
+            "1982": -60,//maradona2
+            "1986": 35,//donadoni
+            "1987": -100,//enzo scifo
+            "1988": 110,//detari
+            "1990": -50, //baggio
+            "1992": 80, //vialli
+            "1997": -170,//sonny anderso y ronaldo
+            "1998": 120, //denilson
+            "1999": -70, //vieri
+            "2000": 90,  // figo y crespo
+            "2001": -80, // zidane
+            "2009": -90, //ronaldo
+            "2013": 100,//bale
+            "2016": -110,//pogba
+            "2017": -70//neymar
+        };
+
+        async function cargar() {
+            const res = await fetch('./datos-fichajes.json');
+            const datosRaw = await res.json();
+
+            // agrupado x año
+            const agrupados = {};
+            [...datosRaw].reverse().forEach(d => {
+                const anio = d.fecha_fichaje.split("/")[2];
+                if (!agrupados[anio]) {
+                    agrupados[anio] = {
+                        anio: anio,
+                        jugadores: [d.jugador],
+                        coste: parseFloat(d.coste),
+                        ajustado: parseFloat(d.precio_ajustado)
+                    };
+                } else {
+                    agrupados[anio].jugadores.push(d.jugador);
+                    agrupados[anio].ajustado = Math.max(agrupados[anio].ajustado, parseFloat(d.precio_ajustado));
+                    agrupados[anio].coste = Math.max(agrupados[anio].coste, parseFloat(d.coste));
+                }
+            });
+
+            const lista = Object.values(agrupados).sort((a,b) => a.anio - b.anio);
+
+            const etiquetas = lista.map((d, i) => {
+                //aunque se editaron las alturas manuales, se mantiene la función por si en un futuro se cambian los datos
+                let ayVal = CONFIG_ALTURAS[d.anio] || (i % 2 === 0 ? -50 : 50);
+                return {
+                    x: d.anio,
+                    y: d.ajustado,
+                    text: `<b>${d.jugadores.join('<br>')}</b><br>(${d.anio})`,
+                    showarrow: true,
+                    arrowcolor: '#444',
+                    arrowhead: 0,
+                    layer: 'above',
+                    ax: 0,
+                    ay: ayVal,
+                    font: { size: 11, color: '#fff' },
+                    bgcolor: 'rgba(0,0,0,0.8)',
+                    bordercolor: '#333',
+                    borderwidth: 1
+                };
+            });
+
+            const trace1 = {
+                x: lista.map(d => d.anio),
+                y: lista.map(d => d.coste),
+                name: 'Costo Nominal',
+                mode: 'lines+markers',
+                line: { color: '#3498db', shape: 'hv', width: 4 },
+                marker: { size: 8 }
+            };
+
+            const trace2 = {
+                x: lista.map(d => d.anio),
+                y: lista.map(d => d.ajustado),
+                name: 'Costo Ajustado a la Inflación',
+                mode: 'lines+markers',
+                line: { color: '#e74c3c', shape:'hv', width: 4 },
+                marker: { size: 10, symbol: 'diamond' }
+            };
+
+            const layout = {
+                paper_bgcolor: '#111',
+                plot_bgcolor: '#111',
+                margin: { l: 50, r: 30, b: 40, t: 80 },
+                xaxis: { title: 'Año', color: '#fff', gridcolor: '#222', dtick: 10 },
+                yaxis: { title: 'Millones de Euros (M €)', color: '#fff', gridcolor: '#222', range: [-190, 420] },
+                annotations: etiquetas,
+                showlegend: true,
+                legend: { font: { color: '#fff' }, orientation: 'h', y: -0.15, x: 0.5, xanchor: 'center' }
+            };
+
+            Plotly.newPlot('grafico-fichajes', [trace1, trace2], layout, { staticPlot: true });
+        }
+        cargar();
+    </script>
+</body>
+</html>

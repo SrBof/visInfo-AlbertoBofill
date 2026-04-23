@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <title>Visualización de Sismos en Chile</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+        }
+
+        #contenedor {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 95%;
+            max-width: 1100px;
+        }
+
+        h1 {
+            margin: 0 0 5px 0;
+            font-size: 26px;
+            color: #1a2a3a;
+            text-align: center;
+        }
+
+        .subtitulo {
+            margin: 0 0 25px 0;
+            color: #7f8c8d;
+            font-size: 15px;
+            text-align: center;
+        }
+
+        #grafico-sismos {
+            width: 100%;
+            height: 650px;
+        }
+    </style>
+</head>
+<body>
+    <div id="contenedor">
+        <h1>Actividad Sísmica por Región</h1>
+        <p class="subtitulo">Análisis de frecuencia y magnitud promedio (2012 - 2025). Datos normalizados por superficie.</p>
+        <div id="grafico-sismos"></div>
+    </div>
+
+    <script>
+        async function generarGraficoSismos() {
+                const respuesta = await fetch('./datos-regiones-x-km2.json');
+                const datos = await respuesta.json();
+
+                const abreviaciones = {
+                    "Región de Tarapacá": "Tarapacá",
+                    "Región de Antofagasta": "Antofagasta",
+                    "Región de Atacama": "Atacama",
+                    "Región de Aysén del Gral.Ibañez del Campo": "Aysén",
+                    "Región de Coquimbo": "Coquimbo",
+                    "Región de La Araucanía": "Araucanía",
+                    "Región de Los Lagos": "Los Lagos",
+                    "Región de Los Ríos": "Los Ríos",
+                    "Región de Magallanes y Antártica Chilena": "Magallanes",
+                    "Región de Ñuble": "Ñuble",
+                    "Región de Valparaíso": "Valparaíso",
+                    "Región del Bío-Bío": "Biobío",
+                    "Región del Libertador Bernardo O'Higgins": "O'Higgins",
+                    "Región del Maule": "Maule",
+                    "Región Metropolitana de Santiago": "RM",
+                    "Región de Arica y Parinacota": "Arica y Parinacota"
+                };
+
+                const listaFrecuencia = datos.map(d => Number(d.sismos_10000km2));
+                const listaPromedio = datos.map(d => Number(d.promedio_magnitudes));
+                const nombresCortos = datos.map(d => abreviaciones[d.region] || d.region);
+
+                const posicionesEtiquetas = nombresCortos.map((nombre, index) => {
+                    // fuerzo etiquetas arriba o abajo cuando se topan
+                    if (nombre === "Maule") return 'bottom center';
+                    if (nombre === "O'Higgins") return 'top center';
+
+                    // sino, alterno etiquetas x indice, par arriba, impar abajo
+                    return index % 2 === 0 ? 'top center' : 'bottom center';
+                });
+
+                const plotData = [{
+                    x: listaFrecuencia,
+                    y: listaPromedio,
+                    text: nombresCortos,
+                    type: 'scatter',
+                    mode: 'markers+text',
+                    textposition: posicionesEtiquetas,
+                    textfont: {
+                        family: 'Segoe UI',
+                        size: 13,
+                        color: '#34495e'
+                    },
+                    marker: {
+                        size: 20, // Reducido un poco para dar más espacio al texto
+                        color: listaPromedio,
+                        colorscale: 'Cividis',
+                        showscale: true,
+                        colorbar: { title: { text: 'Magnitud', font: { size: 12 } } },
+                        line: { color: 'white', width: 1.5 }
+                    }
+                }];
+
+                const layout = {
+                    margin: { t: 30, l: 60, r: 30, b: 60 },
+                    xaxis: {
+                        title: 'Sismos registrados cada 10.000 km²',
+                        gridcolor: '#f0f0f0',
+                        zeroline: false
+                    },
+                    yaxis: {
+                        title: 'Magnitud promedio (Escala Richter)',
+                        gridcolor: '#f0f0f0',
+                        zeroline: false,
+                    },
+                    plot_bgcolor: '#ffffff',
+                    paper_bgcolor: '#ffffff'
+                };
+
+                const config = {
+                    responsive: false,
+                    staticPlot: true,
+                    displayModeBar: false
+                };
+
+                Plotly.newPlot('grafico-sismos', plotData, layout, config);
+        }
+
+        generarGraficoSismos();
+    </script>
+</body>
+</html>
